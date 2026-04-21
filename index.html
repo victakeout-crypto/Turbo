@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>贪吃蛇游戏 - HTML5 Canvas</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="game-container">
+        <header class="game-header">
+            <h1><i class="fas fa-gamepad"></i> 贪吃蛇游戏</h1>
+            <p class="game-subtitle">经典HTML5 Canvas实现</p>
+        </header>
+
+        <main class="game-main">
+            <div class="game-info">
+                <div class="score-board">
+                    <div class="score-item">
+                        <span class="score-label"><i class="fas fa-star"></i> 当前分数</span>
+                        <span id="score" class="score-value">0</span>
+                    </div>
+                    <div class="score-item">
+                        <span class="score-label"><i class="fas fa-trophy"></i> 最高分</span>
+                        <span id="high-score" class="score-value">0</span>
+                    </div>
+                    <div class="score-item">
+                        <span class="score-label"><i class="fas fa-ruler"></i> 蛇长度</span>
+                        <span id="snake-length" class="score-value">1</span>
+                    </div>
+                </div>
+
+                <div class="controls-info">
+                    <h3><i class="fas fa-keyboard"></i> 控制说明</h3>
+                    <div class="controls-grid">
+                        <div class="control-key"><i class="fas fa-arrow-up"></i></div>
+                        <div class="control-key"><i class="fas fa-arrow-left"></i></div>
+                        <div class="control-key"><i class="fas fa-arrow-down"></i></div>
+                        <div class="control-key"><i class="fas fa-arrow-right"></i></div>
+                        <div class="control-label">向上</div>
+                        <div class="control-label">向左</div>
+                        <div class="control-label">向下</div>
+                        <div class="control-label">向右</div>
+                    </div>
+                    <p class="control-tip">使用键盘方向键控制蛇的移动方向</p>
+                </div>
+            </div>
+
+            <div class="game-area">
+                <div class="canvas-container">
+                    <canvas id="game-canvas" width="400" height="400"></canvas>
+                    
+                    <!-- 开始界面 -->
+                    <div id="start-screen" class="screen-overlay active">
+                        <div class="screen-content">
+                            <h2><i class="fas fa-play-circle"></i> 开始游戏</h2>
+                            <p>控制贪吃蛇吃掉红色食物，避免撞墙或撞到自己！</p>
+                            <button id="start-btn" class="game-btn primary-btn">
+                                <i class="fas fa-play"></i> 开始游戏
+                            </button>
+                            <div class="game-tips">
+                                <h4><i class="fas fa-lightbulb"></i> 游戏提示</h4>
+                                <ul>
+                                    <li>每吃一个食物得10分</li>
+                                    <li>蛇会随着吃食物而变长</li>
+                                    <li>不能180度反向移动</li>
+                                    <li>挑战自己的最高分！</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 游戏结束界面 -->
+                    <div id="game-over-screen" class="screen-overlay">
+                        <div class="screen-content">
+                            <h2><i class="fas fa-skull-crossbones"></i> 游戏结束</h2>
+                            <div class="final-score">
+                                <p>最终分数: <span id="final-score">0</span></p>
+                                <p>蛇长度: <span id="final-length">1</span></p>
+                            </div>
+                            <button id="restart-btn" class="game-btn primary-btn">
+                                <i class="fas fa-redo"></i> 重新开始
+                            </button>
+                            <button id="back-to-menu-btn" class="game-btn secondary-btn">
+                                <i class="fas fa-home"></i> 返回菜单
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 暂停界面 -->
+                    <div id="pause-screen" class="screen-overlay">
+                        <div class="screen-content">
+                            <h2><i class="fas fa-pause-circle"></i> 游戏暂停</h2>
+                            <p>按空格键继续游戏</p>
+                            <button id="resume-btn" class="game-btn primary-btn">
+                                <i class="fas fa-play"></i> 继续游戏
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="game-controls">
+                    <button id="pause-btn" class="game-btn control-btn">
+                        <i class="fas fa-pause"></i> 暂停
+                    </button>
+                    <button id="sound-toggle" class="game-btn control-btn">
+                        <i class="fas fa-volume-up"></i> 音效
+                    </button>
+                    <button id="help-btn" class="game-btn control-btn">
+                        <i class="fas fa-question-circle"></i> 帮助
+                    </button>
+                </div>
+            </div>
+
+            <div class="game-stats">
+                <div class="stat-card">
+                    <h3><i class="fas fa-chart-line"></i> 游戏统计</h3>
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <span class="stat-label">游戏次数</span>
+                            <span id="games-played" class="stat-value">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">总得分</span>
+                            <span id="total-score" class="stat-value">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">总食物数</span>
+                            <span id="total-food" class="stat-value">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">游戏时间</span>
+                            <span id="play-time" class="stat-value">0s</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="difficulty-settings">
+                    <h3><i class="fas fa-cogs"></i> 难度设置</h3>
+                    <div class="difficulty-buttons">
+                        <button class="difficulty-btn active" data-speed="150">简单</button>
+                        <button class="difficulty-btn" data-speed="100">普通</button>
+                        <button class="difficulty-btn" data-speed="70">困难</button>
+                        <button class="difficulty-btn" data-speed="50">专家</button>
+                    </div>
+                    <p class="difficulty-desc">速度: <span id="speed-value">150</span>ms/帧</p>
+                </div>
+            </div>
+        </main>
+
+        <footer class="game-footer">
+            <p>© 2023 贪吃蛇游戏 | 使用HTML5 Canvas + CSS3 + JavaScript开发</p>
+            <p class="footer-links">
+                <a href="#" class="footer-link"><i class="fab fa-github"></i> GitHub</a>
+                <a href="#" class="footer-link"><i class="fas fa-code"></i> 查看源码</a>
+                <a href="#" class="footer-link"><i class="fas fa-bug"></i> 报告问题</a>
+            </p>
+        </footer>
+    </div>
+
+    <!-- 帮助模态框 -->
+    <div id="help-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-question-circle"></i> 游戏帮助</h3>
+                <button id="close-help" class="close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="help-section">
+                    <h4><i class="fas fa-gamepad"></i> 游戏目标</h4>
+                    <p>控制贪吃蛇在游戏区域内移动，吃掉红色食物来增加长度和分数。避免撞到墙壁或自己的身体。</p>
+                </div>
+                <div class="help-section">
+                    <h4><i class="fas fa-keyboard"></i> 控制方式</h4>
+                    <ul>
+                        <li><strong>方向键</strong>：控制蛇的移动方向</li>
+                        <li><strong>空格键</strong>：暂停/继续游戏</li>
+                        <li><strong>ESC键</strong>：返回菜单</li>
+                    </ul>
+                </div>
+                <div class="help-section">
+                    <h4><i class="fas fa-star"></i> 得分规则</h4>
+                    <ul>
+                        <li>每吃一个食物：+10分</li>
+                        <li>蛇长度每增加1节：+1长度</li>
+                        <li>游戏时间越长，难度会逐渐增加</li>
+                    </ul>
+                </div>
+                <div class="help-section">
+                    <h4><i class="fas fa-lightbulb"></i> 游戏技巧</h4>
+                    <ul>
+                        <li>提前规划移动路线</li>
+                        <li>利用整个游戏区域</li>
+                        <li>注意蛇尾的移动轨迹</li>
+                        <li>从简单难度开始练习</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
