@@ -7,8 +7,8 @@
 
 // ==================== 游戏配置常量 ====================
 const GAME_CONFIG = {
-    // 游戏画布尺寸（像素）
-    CANVAS_SIZE: 600,
+    // 游戏画布尺寸（像素）- 与HTML/CSS中的canvas尺寸保持一致
+    CANVAS_SIZE: 400,
     // 每个格子的大小（像素）
     GRID_SIZE: 20,
     // 游戏速度（毫秒/帧）- 数字越小速度越快
@@ -36,8 +36,121 @@ let playTime = 0;                   // 游戏时间（秒）
 let playTimeInterval = null;        // 计时器
 let currentSpeed = GAME_CONFIG.BASE_SPEED; // 当前游戏速度
 let soundEnabled = true;            // 音效开关
+let audioContext = null;           // Web Audio API上下文
 let lastRenderTime = 0;             // 上次渲染时间（用于吃食物特效）
 let eatEffect = { active: false, x: 0, y: 0, alpha: 1 }; // 吃食物特效
+
+// ==================== 音效系统 ====================
+
+/**
+ * 初始化Web Audio API上下文
+ * 必须在用户交互后调用（浏览器自动播放策略）
+ */
+function initAudio() {
+    if (!audioContext) {
+        try {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            console.log('音效系统初始化成功');
+        } catch (e) {
+            console.warn('您的浏览器不支持Web Audio API，音效功能将不可用');
+            soundEnabled = false;
+        }
+    }
+    // 确保AudioContext处于运行状态
+    if (audioContext && audioContext.state === 'suspended') {
+        audioContext.resume();
+    }
+}
+
+/**
+ * 播放指定频率和时长的声音
+ * @param {number} frequency - 频率（Hz）
+ * @param {number} duration - 持续时间（秒）
+ * @param {string} type - 波形类型：sine(正弦)、square(方波)、sawtooth(锯齿)、triangle(三角)
+ * @param {number} volume - 音量（0-1）
+ */
+function playTone(frequency, duration, type = 'sine', volume = 0.3) {
+    if (!soundEnabled || !audioContext) return;
+
+    try {
+        // 创建振荡器
+        const oscillator = audioContext.createOscillator();
+        // 创建增益节点（控制音量）
+        const gainNode = audioContext.createGain();
+
+        // 设置波形类型
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
+
+        // 设置音量（带淡出效果避免爆音）
+        gainNode.gain.setValueAtTime(volume, audioContext.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+
+        // 连接节点：振荡器 -> 增益 -> 输出
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+
+        // 播放
+        oscillator.start(audioContext.currentTime);
+        oscillator.stop(audioContext.currentTime + duration);
+    } catch (e) {
+        console.warn('播放音效时出错:', e);
+    }
+}
+
+/**
+ * 播放按钮点击音效
+ */
+function playButtonClickSound() {
+    playTone(800, 0.08, 'sine', 0.2);
+}
+
+/**
+ * 播放游戏开始音效（上升音阶）
+ */
+function playGameStartSound() {
+    if (!soundEnabled || !audioContext) return;
+    // 上升音阶
+    setTimeout(() => playTone(523, 0.15, 'sine', 0.25), 0);    // C5
+    setTimeout(() => playTone(659, 0.15, 'sine', 0.25), 100);  // E5
+    setTimeout(() => playTone(784, 0.2, 'sine', 0.25), 200);  // G5
+}
+
+/**
+ * 播放吃食物音效（愉快的上升音）
+ */
+function playEatSound() {
+    if (!soundEnabled || !audioContext) return;
+    // 快速上升的小二度
+    playTone(880, 0.08, 'sine', 0.25);
+    setTimeout(() => playTone(1047, 0.12, 'sine', 0.25), 50);
+}
+
+/**
+ * 播放游戏结束音效（下降音阶）
+ */
+function playGameOverSound() {
+    if (!soundEnabled || !audioContext) return;
+    // 下降音阶
+    setTimeout(() => playTone(392, 0.2, 'sawtooth', 0.2), 0);   // G4
+    setTimeout(() => playTone(330, 0.2, 'sawtooth', 0.2), 150); // E4
+    setTimeout(() => playTone(262, 0.3, 'sawtooth', 0.2), 300); // C4
+}
+
+/**
+ * 播放暂停音效
+ */
+function playPauseSound() {
+    playTone(440, 0.1, 'square', 0.15);
+    setTimeout(() => playTone(330, 0.1, 'square', 0.15), 100);
+}
+
+/**
+ * 播放方向改变音效（轻微的咔嗒声）
+ */
+function playDirectionChangeSound() {
+    playTone(1200, 0.03, 'sine', 0.1);
+}
 
 // ==================== DOM元素缓存 ====================
 const DOM_ELEMENTS = {
@@ -133,19 +246,36 @@ function bindEventListeners() {
     // 键盘事件
     document.addEventListener('keydown', handleKeyDown);
 
+    // 初始化音频（在用户首次交互时）
+    const initAudioOnInteraction = () => {
+        initAudio();
+        document.removeEventListener('click', initAudioOnInteraction);
+        document.removeEventListener('keydown', initAudioOnInteraction);
+    };
+    document.addEventListener('click', initAudioOnInteraction);
+    document.addEventListener('keydown', initAudioOnInteraction);
+
+    // 包装按钮点击以播放音效
+    const wrapWithSound = (func) => {
+        return function(...args) {
+            playButtonClickSound();
+            func.apply(this, args);
+        };
+    };
+
     // 按钮点击事件
-    document.getElementById('start-btn').addEventListener('click', startGame);
-    document.getElementById('restart-btn').addEventListener('click', restartGame);
-    document.getElementById('back-to-menu-btn').addEventListener('click', backToMenu);
-    document.getElementById('pause-btn').addEventListener('click', togglePause);
-    document.getElementById('resume-btn').addEventListener('click', resumeGame);
-    document.getElementById('sound-toggle').addEventListener('click', toggleSound);
-    document.getElementById('help-btn').addEventListener('click', showHelp);
-    document.getElementById('close-help').addEventListener('click', hideHelp);
+    document.getElementById('start-btn').addEventListener('click', wrapWithSound(startGame));
+    document.getElementById('restart-btn').addEventListener('click', wrapWithSound(restartGame));
+    document.getElementById('back-to-menu-btn').addEventListener('click', wrapWithSound(backToMenu));
+    document.getElementById('pause-btn').addEventListener('click', wrapWithSound(togglePause));
+    document.getElementById('resume-btn').addEventListener('click', wrapWithSound(resumeGame));
+    document.getElementById('sound-toggle').addEventListener('click', wrapWithSound(toggleSound));
+    document.getElementById('help-btn').addEventListener('click', wrapWithSound(showHelp));
+    document.getElementById('close-help').addEventListener('click', wrapWithSound(hideHelp));
 
     // 难度选择按钮
     document.querySelectorAll('.difficulty-btn').forEach(btn => {
-        btn.addEventListener('click', handleDifficultyChange);
+        btn.addEventListener('click', wrapWithSound(handleDifficultyChange));
     });
 }
 
@@ -169,24 +299,28 @@ function handleKeyDown(event) {
                 // 禁止180度掉头：当前向下时不允许向上
                 if (direction !== 'down') {
                     nextDirection = 'up';
+                    playDirectionChangeSound();
                 }
                 event.preventDefault();
                 break;
             case 'ArrowDown':
                 if (direction !== 'up') {
                     nextDirection = 'down';
+                    playDirectionChangeSound();
                 }
                 event.preventDefault();
                 break;
             case 'ArrowLeft':
                 if (direction !== 'right') {
                     nextDirection = 'left';
+                    playDirectionChangeSound();
                 }
                 event.preventDefault();
                 break;
             case 'ArrowRight':
                 if (direction !== 'left') {
                     nextDirection = 'right';
+                    playDirectionChangeSound();
                 }
                 event.preventDefault();
                 break;
@@ -253,6 +387,9 @@ function handleDifficultyChange(event) {
 function startGame() {
     // 重置游戏状态
     resetGameState();
+
+    // 播放游戏开始音效
+    playGameStartSound();
 
     // 更新界面显示
     DOM_ELEMENTS.startScreen.classList.remove('active');
@@ -384,6 +521,9 @@ function togglePause() {
 function pauseGame() {
     if (gameState !== 'playing') return;
 
+    // 播放暂停音效
+    playPauseSound();
+
     gameState = 'paused';
     clearInterval(gameLoop);
     gameLoop = null;
@@ -399,6 +539,9 @@ function pauseGame() {
  */
 function resumeGame() {
     if (gameState !== 'paused') return;
+
+    // 播放继续游戏音效
+    playPauseSound();
 
     // 隐藏暂停界面
     DOM_ELEMENTS.pauseScreen.classList.remove('active');
@@ -419,6 +562,9 @@ function resumeGame() {
  */
 function gameOver() {
     gameState = 'over';
+
+    // 播放游戏结束音效
+    playGameOverSound();
 
     // 停止游戏循环
     clearInterval(gameLoop);
@@ -480,13 +626,16 @@ function gameStep() {
 
     // 检测是否吃到食物
     if (head.x === food.x && head.y === food.y) {
-        // 吃到食物：加分、加长、播放特效、生成新食物
+        // 吃到食物：加分、加长、播放特效、播放音效、生成新食物
         score += GAME_CONFIG.SCORE_PER_FOOD;
         DOM_ELEMENTS.score.textContent = score;
         DOM_ELEMENTS.snakeLength.textContent = snake.length;
 
         // 触发吃食物特效
         eatEffect = { active: true, x: food.x, y: food.y, alpha: 1 };
+
+        // 播放吃食物音效
+        playEatSound();
 
         // 生成新食物
         generateFood();
@@ -727,14 +876,16 @@ function drawStartScreen() {
     ctx.clearRect(0, 0, GAME_CONFIG.CANVAS_SIZE, GAME_CONFIG.CANVAS_SIZE);
     drawGrid();
 
-    // 绘制装饰性蛇
+    // 绘制装饰性蛇（居中显示在400x400画布上）
+    const startX = (GAME_CONFIG.CANVAS_SIZE / 2) - 60;
+    const startY = GAME_CONFIG.CANVAS_SIZE / 2;
     const demoSnake = [
-        { x: 200, y: 300 },
-        { x: 220, y: 300 },
-        { x: 240, y: 300 },
-        { x: 260, y: 300 },
-        { x: 280, y: 300 },
-        { x: 300, y: 300 }
+        { x: startX, y: startY },
+        { x: startX + GAME_CONFIG.GRID_SIZE, y: startY },
+        { x: startX + GAME_CONFIG.GRID_SIZE * 2, y: startY },
+        { x: startX + GAME_CONFIG.GRID_SIZE * 3, y: startY },
+        { x: startX + GAME_CONFIG.GRID_SIZE * 4, y: startY },
+        { x: startX + GAME_CONFIG.GRID_SIZE * 5, y: startY }
     ];
 
     demoSnake.forEach((segment, index) => {
@@ -745,10 +896,10 @@ function drawStartScreen() {
         ctx.fill();
     });
 
-    // 绘制装饰性食物
+    // 绘制装饰性食物（在蛇头左前方）
     ctx.fillStyle = '#ff4757';
     ctx.beginPath();
-    ctx.arc(160, 310, 8, 0, Math.PI * 2);
+    ctx.arc(startX - 15, startY + GAME_CONFIG.GRID_SIZE / 2, 8, 0, Math.PI * 2);
     ctx.fill();
 }
 
